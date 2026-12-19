@@ -442,6 +442,68 @@
               </select>
             </div>
 
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Resolución de impresión del PDF</label>
+              <select id="exportDpiSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                <option value="150">150 DPI (rápido, PDF ligero)</option>
+                <option value="200" selected>200 DPI (recomendado)</option>
+                <option value="300">300 DPI (máxima calidad, PDF pesado)</option>
+              </select>
+            </div>
+
+            <!-- MEJORA DE NITIDEZ CON IA (Real-ESRGAN en el navegador) -->
+            <div id="aiPanel" class="rounded-xl p-3 space-y-2.5 border border-fuchsia-500/30 bg-gradient-to-br from-fuchsia-500/10 via-indigo-500/10 to-cyan-500/10">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-fuchsia-200 flex items-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Redefinir nitidez con IA
+                </span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950/70 text-slate-300 border border-slate-700">Real-ESRGAN</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-snug">
+                Reconstruye los detalles de la imagen completa antes de dividirla en hojas. Todas las hojas salen de la misma imagen mejorada, así que siguen empalmando al milímetro.
+              </p>
+
+              <p id="aiPlanText" class="text-[11px] text-slate-200 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-2 leading-snug">—</p>
+
+              <div>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                  <span>Intensidad de la IA</span>
+                  <span id="labelAiStrength" class="font-mono text-fuchsia-300">85%</span>
+                </div>
+                <input id="sliderAiStrength" type="range" min="0" max="100" step="5" value="85" class="w-full accent-fuchsia-500">
+                <p class="text-[10px] text-slate-500 mt-0.5">Menos intensidad = más fiel al original. 100% = solo IA.</p>
+              </div>
+
+              <button id="btnAiEnhance" class="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span id="btnAiEnhanceLabel">Mejorar con IA</span>
+              </button>
+
+              <div id="aiResultBox" class="hidden space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <span class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Antes</span>
+                    <canvas id="aiCmpBefore" width="320" height="320" class="w-full aspect-square rounded-lg border border-slate-700 bg-white cursor-grab touch-none"></canvas>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] uppercase tracking-wider text-fuchsia-300 mb-0.5">Con IA</span>
+                    <canvas id="aiCmpAfter" width="320" height="320" class="w-full aspect-square rounded-lg border border-fuchsia-500/50 bg-white cursor-grab touch-none"></canvas>
+                  </div>
+                </div>
+                <p class="text-[10px] text-slate-500">Lupa a tamaño de impresión. Arrastra sobre ella para mover la zona.</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="btnAiToggleView" class="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 font-medium transition flex items-center justify-center gap-1">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i><span id="btnAiToggleViewLabel">Usar original</span>
+                  </button>
+                  <button id="btnAiReset" class="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 font-medium transition flex items-center justify-center gap-1">
+                    <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>Quitar mejora
+                  </button>
+                </div>
+              </div>
+
+              <p id="aiBackendText" class="text-[10px] text-slate-500">Se ejecuta en tu equipo (WebGPU o CPU). La imagen nunca se sube a internet.</p>
+            </div>
+
             <!-- Selección de hojas individuales -->
             <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
               <div class="flex items-center justify-between text-xs">
@@ -721,6 +783,9 @@
       <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
         <div id="statusProgressBar" class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-full w-0 transition-all duration-150"></div>
       </div>
+      <button id="btnStatusCancel" class="hidden mx-auto px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-semibold transition cursor-pointer">
+        Cancelar
+      </button>
     </div>
   </div>
 
@@ -753,6 +818,10 @@
           <p class="font-semibold text-emerald-300 mb-1">3. Impresión selectiva anti-atascos</p>
           <p>Si una hoja se mancha o se atasca en tu impresora, simplemente haz clic en las demás hojas dentro del visor para desactivarlas y vuelve a exportar únicamente la pieza que te faltó.</p>
         </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <p class="font-semibold text-fuchsia-300 mb-1">4. ¿Tu imagen se ve borrosa al ampliarla?</p>
+          <p>Usa <strong>Redefinir nitidez con IA</strong> (sección 5). La IA mejora la imagen completa una sola vez y luego se recortan las hojas, así que el empalme entre hojas no cambia. Si después reimprimes una sola hoja con la misma mejora activa, sale de la misma imagen y encaja con las demás.</p>
+        </div>
       </div>
       <div class="pt-2 flex justify-end">
         <button id="btnCloseHelpBottom" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
@@ -767,6 +836,190 @@
     <i data-lucide="check-circle-2" class="w-4 h-4 text-cyan-400"></i>
     <span id="toastText">Orientación optimizada</span>
   </div>
+
+  <!-- WORKER DE IA: corre Real-ESRGAN por parches fuera del hilo principal para no congelar la interfaz -->
+  <script id="aiWorkerSource" type="text/plain">
+    let session = null;
+    let backend = null;
+    let modelBytes = null;
+    let cancelRequested = false;
+
+    self.onmessage = async (event) => {
+      const msg = event.data;
+      try {
+        if (msg.type === 'init') await init(msg);
+        else if (msg.type === 'run') await run(msg);
+        else if (msg.type === 'cancel') cancelRequested = true;
+      } catch (err) {
+        self.postMessage({ type: 'error', message: String((err && err.message) || err) });
+      }
+    };
+
+    async function downloadModel(urls) {
+      let lastError = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const total = Number(res.headers.get('content-length')) || 0;
+          if (!res.body) return new Uint8Array(await res.arrayBuffer());
+          const reader = res.body.getReader();
+          const chunks = [];
+          let received = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            if (total) self.postMessage({ type: 'status', stage: 'download', progress: Math.min(1, received / total) });
+          }
+          const bytes = new Uint8Array(received);
+          let offset = 0;
+          for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
+          return bytes;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw new Error('No se pudo descargar el modelo de IA (' + (lastError && lastError.message) + ').');
+    }
+
+    async function createSession(ep) {
+      return ort.InferenceSession.create(modelBytes, {
+        executionProviders: [ep],
+        graphOptimizationLevel: 'all'
+      });
+    }
+
+    async function init(msg) {
+      if (session) {
+        self.postMessage({ type: 'ready', backend });
+        return;
+      }
+      if (typeof ort === 'undefined') {
+        importScripts(msg.ortUrl);
+        ort.env.wasm.wasmPaths = msg.wasmPaths;
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+      }
+      if (!modelBytes) modelBytes = await downloadModel(msg.modelUrls);
+
+      const order = [];
+      if (msg.preferGpu && self.navigator && self.navigator.gpu) order.push('webgpu');
+      order.push('wasm');
+
+      let lastError = null;
+      for (const ep of order) {
+        try {
+          self.postMessage({ type: 'status', stage: 'compile', backend: ep });
+          session = await createSession(ep);
+          backend = ep;
+          break;
+        } catch (err) {
+          lastError = err;
+          session = null;
+        }
+      }
+      if (!session) throw new Error('No se pudo iniciar el motor de IA: ' + (lastError && lastError.message));
+      self.postMessage({ type: 'ready', backend });
+    }
+
+    async function infer(tensor) {
+      try {
+        return (await session.run({ input: tensor })).output;
+      } catch (err) {
+        if (backend !== 'webgpu') throw err;
+        // Si la GPU falla a mitad del proceso, seguimos en CPU sin perder el trabajo.
+        session = await createSession('wasm');
+        backend = 'wasm';
+        self.postMessage({ type: 'backend', backend });
+        return (await session.run({ input: tensor })).output;
+      }
+    }
+
+    async function run(msg) {
+      cancelRequested = false;
+      const W = msg.width;
+      const H = msg.height;
+      const P = msg.patch;     // lado útil de cada parche (px de entrada)
+      const PAD = msg.pad;     // contexto extra alrededor del parche para que no haya costuras
+      const E = msg.stripMargin; // filas extra arriba/abajo de cada franja para el reescalado final
+      const src = new Uint8ClampedArray(msg.pixels);
+      const S = P + 2 * PAD;
+      const plane = S * S;
+      const input = new Float32Array(3 * plane);
+      const rowsN = Math.ceil(H / P);
+      const colsN = Math.ceil(W / P);
+      const total = rowsN * colsN;
+      const t0 = performance.now();
+      let done = 0;
+
+      for (let ty = 0; ty < rowsN; ty++) {
+        const y0 = ty * P;
+        const y1 = Math.min(H, y0 + P);
+        const ey0 = Math.max(0, y0 - E);
+        const ey1 = Math.min(H, y1 + E);
+        const stripW = W * 4;
+        const stripH = (ey1 - ey0) * 4;
+        const strip = new Uint8ClampedArray(stripW * stripH * 4);
+
+        for (let tx = 0; tx < colsN; tx++) {
+          if (cancelRequested) {
+            self.postMessage({ type: 'cancelled' });
+            return;
+          }
+          const x0 = tx * P;
+          const x1 = Math.min(W, x0 + P);
+
+          // Parche de entrada con tamaño fijo (los bordes de la imagen se repiten)
+          for (let j = 0; j < S; j++) {
+            let sy = y0 - PAD + j;
+            sy = sy < 0 ? 0 : (sy >= H ? H - 1 : sy);
+            const rowOff = sy * W;
+            for (let i = 0; i < S; i++) {
+              let sx = x0 - PAD + i;
+              sx = sx < 0 ? 0 : (sx >= W ? W - 1 : sx);
+              const p = (rowOff + sx) * 4;
+              const o = j * S + i;
+              input[o] = src[p] / 255;
+              input[plane + o] = src[p + 1] / 255;
+              input[2 * plane + o] = src[p + 2] / 255;
+            }
+          }
+
+          const out = await infer(new ort.Tensor('float32', input, [1, 3, S, S]));
+          const data = out.data;
+          const OS = S * 4;
+          const oplane = OS * OS;
+          const outRow0 = (ey0 - (y0 - PAD)) * 4;
+          const outCol0 = PAD * 4;
+          const cols4 = (x1 - x0) * 4;
+
+          for (let j = 0; j < stripH; j++) {
+            const o0 = (outRow0 + j) * OS + outCol0;
+            let d = (j * stripW + x0 * 4) * 4;
+            for (let i = 0; i < cols4; i++, d += 4) {
+              const o = o0 + i;
+              strip[d] = data[o] * 255;
+              strip[d + 1] = data[oplane + o] * 255;
+              strip[d + 2] = data[2 * oplane + o] * 255;
+              strip[d + 3] = 255;
+            }
+          }
+          if (out.dispose) out.dispose();
+
+          done++;
+          self.postMessage({ type: 'progress', done, total, elapsed: performance.now() - t0, backend });
+          await new Promise((r) => setTimeout(r, 0)); // deja pasar mensajes (p. ej. cancelar)
+        }
+
+        self.postMessage(
+          { type: 'strip', y0, y1, ey0, ey1, width: stripW, height: stripH, buffer: strip.buffer },
+          [strip.buffer]
+        );
+      }
+      self.postMessage({ type: 'done', elapsed: performance.now() - t0, backend });
+    }
+  </script>
 
   <!-- LÓGICA DE LA APLICACIÓN -->
   <script>
@@ -840,7 +1093,23 @@
       interpolation: 'smooth', // 'smooth' | 'pixelated' | 'halftone'
       viewMode: 'assembled', // 'assembled' | 'exploded'
       zoom: 1.0,
-      excludedTiles: new Set() // Guarda claves "r-c" de hojas desactivadas por el usuario
+      excludedTiles: new Set(), // Guarda claves "r-c" de hojas desactivadas por el usuario
+      exportDpi: 200, // Resolución con la que se rasteriza cada hoja del PDF
+      pdfRenderScale: 3.0, // Escala con la que PDF.js rasteriza la página actual
+
+      // Mejora de nitidez con IA
+      ai: {
+        busy: false,
+        enhanced: false,       // Hay una versión mejorada disponible
+        showOriginal: false,   // El usuario eligió seguir usando el original
+        originalRaw: null,     // Lienzo original (sin IA) para comparar o revertir
+        enhancedRaw: null,     // Lienzo mejorado
+        appliedScale: 1,       // Factor de ampliación aplicado al original
+        strength: 0.85,        // Mezcla IA / original
+        backend: null,         // 'webgpu' | 'wasm'
+        lensX: 0.5,            // Centro de la lupa de comparación (0-1)
+        lensY: 0.5
+      }
     };
 
     // Cargar preferencias de autor guardadas en localStorage si existen
@@ -896,6 +1165,7 @@
     // 1. GENERADOR DE PÓSTERS DE MUESTRA DE ALTA RESOLUCIÓN (BRANDED TILEFORGE)
     // =========================================================================
     function generateSamplePoster(type = 'art') {
+      resetAiEnhancement();
       state.pdfDoc = null;
       document.getElementById('pdfPageControl').classList.add('hidden');
       document.getElementById('pdfPageControl').classList.remove('flex');
@@ -1105,8 +1375,15 @@
     // =========================================================================
     function applyRotationToSource() {
       const raw = state.rawImageCanvas;
-      const src = state.sourceCanvas;
       const rot = ((state.rotation % 360) + 360) % 360;
+
+      // Sin rotación se usa el mismo lienzo: evita duplicar en memoria imágenes de decenas de megapíxeles
+      if (rot === 0) {
+        state.sourceCanvas = raw;
+        return;
+      }
+      if (state.sourceCanvas === raw) state.sourceCanvas = document.createElement('canvas');
+      const src = state.sourceCanvas;
 
       if (rot === 90 || rot === 270) {
         src.width = raw.height;
@@ -1132,6 +1409,7 @@
 
     async function handleUploadedFile(file) {
       if (!file) return;
+      resetAiEnhancement();
       state.fileName = file.name;
       state.rotation = 0;
       state.panX = 0;
@@ -1192,10 +1470,12 @@
       }
     }
 
-    async function renderPdfPageToRawCanvas(pageNum) {
+    async function renderPdfPageToRawCanvas(pageNum, scale = 3.0) {
       if (!state.pdfDoc) return;
+      resetAiEnhancement();
+      state.pdfRenderScale = scale;
       const page = await state.pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: 3.0 });
+      const viewport = page.getViewport({ scale });
       state.rawImageCanvas.width = viewport.width;
       state.rawImageCanvas.height = viewport.height;
       const ctx = state.rawImageCanvas.getContext('2d');
@@ -1690,6 +1970,7 @@
         `${activeSheets} de ${totalSheets} activas`;
 
       const dpi = geo.effectiveDpi;
+      const aiTag = (state.ai.enhanced && !state.ai.showOriginal) ? ' • IA' : '';
       const badge = document.getElementById('hudDpiBadge');
       const dot = document.getElementById('hudDpiDot');
       const text = document.getElementById('hudDpiText');
@@ -1697,16 +1978,18 @@
       if (dpi >= 150) {
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        text.textContent = `${dpi} DPI (Nitidez Óptima)`;
+        text.textContent = `${dpi} DPI (Nitidez Óptima${aiTag})`;
       } else if (dpi >= 75) {
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30';
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        text.textContent = `${dpi} DPI (Buena a >1m de distancia)`;
+        text.textContent = `${dpi} DPI (Buena a >1m de distancia${aiTag})`;
       } else {
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-rose-500/15 text-rose-300 border border-rose-500/30';
         dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-ping';
-        text.textContent = `${dpi} DPI (Baja • Usa filtro Semitono)`;
+        text.textContent = `${dpi} DPI (Baja • Usa Mejora con IA)`;
       }
+
+      updateAiPanel(geo);
     }
 
     // =========================================================================
@@ -1753,7 +2036,7 @@
           renderGuidePageOnPdf(pdf, geo, activeTiles.length);
         }
 
-        const exportPxPerMm = 6;
+        const exportPxPerMm = state.exportDpi / 25.4;
         const offCanvas = document.createElement('canvas');
         offCanvas.width = Math.round(geo.pageW * exportPxPerMm);
         offCanvas.height = Math.round(geo.pageH * exportPxPerMm);
@@ -1764,7 +2047,7 @@
           const progress = Math.round(15 + ((i + 1) / activeTiles.length) * 80);
           showStatusModal(
             `Procesando Hoja [Fila ${r + 1}, Col ${c + 1}]...`,
-            `Página ${i + 1} de ${activeTiles.length}`,
+            `Página ${i + 1} de ${activeTiles.length} • ${state.exportDpi} DPI`,
             progress
           );
           await new Promise(res => setTimeout(res, 20));
@@ -1918,6 +2201,456 @@
     }
 
     // =========================================================================
+    // 8. MEJORA DE NITIDEZ CON IA (Real-ESRGAN general x4v3 vía ONNX Runtime Web)
+    // -------------------------------------------------------------------------
+    // Idea clave: la IA mejora la IMAGEN COMPLETA una sola vez y después cada
+    // hoja se recorta de esa misma imagen con la geometría en milímetros de
+    // siempre. Como la geometría depende solo de la proporción (no de los
+    // píxeles), las hojas empalman exactamente igual que antes; no hay costuras
+    // entre hojas porque ninguna hoja se procesa por separado.
+    // Internamente la IA trabaja en parches con 24 px de contexto extra, y el
+    // resultado se ensambla en franjas, así que tampoco hay costuras de la IA.
+    // =========================================================================
+    const AI_CONFIG = {
+      ortUrl: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.js',
+      wasmPaths: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',
+      modelPath: 'models/realesr-general-x4v3.onnx',
+      modelCdn: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main/models/realesr-general-x4v3.onnx`,
+      modelScale: 4,
+      pad: 24,          // contexto por lado de cada parche (px de entrada)
+      stripMargin: 4,   // filas extra por franja para un reescalado sin líneas
+      patchGpu: 192,
+      patchCpu: 128,
+      maxInputMpGpu: 4,
+      maxInputMpCpu: 1,
+      maxOutputMp: (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 16 : 40
+    };
+
+    let aiWorker = null;
+    let aiWorkerReady = false;
+    let aiRunToken = 0; // invalida resultados si la imagen cambia mientras la IA trabaja
+    let aiPendingReject = null;
+
+    function cancelledError() {
+      return Object.assign(new Error('cancelled'), { cancelled: true });
+    }
+
+    // Detiene la IA al instante (aunque esté a mitad de un parche) cerrando el worker
+    function abortAiWorker() {
+      if (aiWorker) aiWorker.terminate();
+      aiWorker = null;
+      aiWorkerReady = false;
+      if (aiPendingReject) {
+        const reject = aiPendingReject;
+        aiPendingReject = null;
+        reject(cancelledError());
+      }
+    }
+
+    function aiHasGpu() {
+      return !!navigator.gpu;
+    }
+
+    function getOriginalRaw() {
+      return state.ai.originalRaw || state.rawImageCanvas;
+    }
+
+    // Calcula cuánto hay que ampliar para llegar a los DPI de impresión elegidos
+    function computeAiPlan(geo = getGeometry()) {
+      const original = getOriginalRaw();
+      const rawW = original.width;
+      const rawH = original.height;
+      const rot = ((state.rotation % 360) + 360) % 360;
+      const srcW = (rot === 90 || rot === 270) ? rawH : rawW;
+      const currentDpi = srcW / Math.max(0.1, geo.drawWidthMm / 25.4);
+      const targetDpi = state.exportDpi;
+      const neededScale = targetDpi / currentDpi;
+
+      const backendIsGpu = state.ai.backend ? state.ai.backend === 'webgpu' : aiHasGpu();
+      const maxScaleByMemory = Math.sqrt((AI_CONFIG.maxOutputMp * 1e6) / (rawW * rawH));
+      let scale = Math.min(AI_CONFIG.modelScale, Math.max(1, neededScale));
+      const limitedByMemory = scale > maxScaleByMemory;
+      scale = Math.min(scale, maxScaleByMemory);
+
+      // Tamaño con el que entra a la IA: imágenes grandes se reducen antes para que
+      // el tiempo sea razonable; la salida ×4 se vuelve a reducir al tamaño final.
+      const maxIn = (backendIsGpu ? AI_CONFIG.maxInputMpGpu : AI_CONFIG.maxInputMpCpu) * 1e6;
+      const inScale = Math.min(1, Math.max(Math.sqrt(maxIn / (rawW * rawH)), scale / AI_CONFIG.modelScale));
+      const inW = Math.max(1, Math.round(rawW * inScale));
+      const inH = Math.max(1, Math.round(rawH * inScale));
+      const outW = Math.max(1, Math.round(rawW * scale));
+      const outH = Math.max(1, Math.round(rawH * scale));
+      const patch = backendIsGpu ? AI_CONFIG.patchGpu : AI_CONFIG.patchCpu;
+      const tiles = Math.ceil(inW / patch) * Math.ceil(inH / patch);
+
+      return {
+        currentDpi,
+        targetDpi,
+        neededScale,
+        scale,
+        finalDpi: currentDpi * scale,
+        limitedByMemory,
+        rawW, rawH, inW, inH, outW, outH, patch, tiles,
+        canRun: scale >= 0.999 && rawW * rawH <= AI_CONFIG.maxOutputMp * 1e6,
+        needsAi: neededScale > 1.15
+      };
+    }
+
+    function updateAiPanel(geo) {
+      const planText = document.getElementById('aiPlanText');
+      const btn = document.getElementById('btnAiEnhance');
+      const btnLabel = document.getElementById('btnAiEnhanceLabel');
+      const resultBox = document.getElementById('aiResultBox');
+      if (!planText) return;
+
+      const plan = computeAiPlan(geo);
+      const dpiNow = Math.round(plan.currentDpi);
+      btn.disabled = state.ai.busy;
+
+      if (state.pdfDoc) {
+        // Los PDF son vectoriales: se vuelven a dibujar a más resolución sin inventar nada
+        const enoughPdf = plan.currentDpi >= plan.targetDpi * 0.97;
+        planText.innerHTML = enoughPdf
+          ? `PDF a <b>${dpiNow} DPI</b> en este tamaño. Ya tiene la resolución que pide la impresión.`
+          : `PDF a <b>${dpiNow} DPI</b> en este tamaño. Al ser vectorial se puede volver a dibujar a <b>${plan.targetDpi} DPI</b> sin usar IA.`;
+        btnLabel.textContent = enoughPdf ? 'PDF ya en alta definición' : `Re-dibujar PDF a ${plan.targetDpi} DPI`;
+        btn.disabled = state.ai.busy || enoughPdf;
+        resultBox.classList.add('hidden');
+        return;
+      }
+
+      if (state.ai.enhanced) {
+        const finalDpi = Math.round(plan.currentDpi * state.ai.appliedScale);
+        const using = state.ai.showOriginal ? 'Estás usando el <b>original</b>.' : 'Las hojas ya usan la versión mejorada.';
+        const stillLow = finalDpi < plan.targetDpi * 0.85 && plan.scale > state.ai.appliedScale * 1.1
+          ? ` Con el tamaño actual convendría volver a mejorar para llegar a ${plan.targetDpi} DPI.` : '';
+        planText.innerHTML = `✓ Mejorada con IA: ${plan.rawW}×${plan.rawH} → ${state.ai.enhancedRaw.width}×${state.ai.enhancedRaw.height} px ` +
+          `(<b>${dpiNow} → ${finalDpi} DPI</b>). ${using}${stillLow}`;
+        btnLabel.textContent = 'Volver a mejorar';
+        resultBox.classList.remove('hidden');
+        document.getElementById('btnAiToggleViewLabel').textContent = state.ai.showOriginal ? 'Usar versión IA' : 'Usar original';
+        return;
+      }
+
+      resultBox.classList.add('hidden');
+      let msg;
+      if (!plan.canRun) {
+        msg = `Tu imagen ya es muy grande (${plan.rawW}×${plan.rawH} px) y rinde <b>${dpiNow} DPI</b>; no hace falta la IA.`;
+        btn.disabled = true;
+        btnLabel.textContent = 'No es necesaria';
+      } else if (plan.needsAi) {
+        msg = `Ahora rinde <b>${dpiNow} DPI</b>. La IA la llevará a <b>${Math.round(plan.finalDpi)} DPI</b> ` +
+          `(${plan.rawW}×${plan.rawH} → ${plan.outW}×${plan.outH} px).`;
+        if (plan.limitedByMemory) msg += ` Limitado a ${AI_CONFIG.maxOutputMp} MP por memoria del navegador.`;
+        if (plan.neededScale > AI_CONFIG.modelScale) msg += ' El póster es muy grande para esta imagen: el resto se completa con suavizado.';
+        btnLabel.textContent = 'Mejorar con IA';
+      } else {
+        msg = `Ya rinde <b>${dpiNow} DPI</b>, suficiente para imprimir a ${plan.targetDpi}. Aun así la IA puede quitar borrosidad y artefactos de compresión sin cambiar el tamaño.`;
+        btnLabel.textContent = 'Afinar nitidez con IA';
+      }
+      if (state.interpolation === 'pixelated') {
+        msg += ' <span class="text-amber-300">Para pixel art es mejor no usar IA (redondea los bordes).</span>';
+      }
+      planText.innerHTML = msg;
+    }
+
+    function resetAiEnhancement() {
+      aiRunToken++;
+      if (state.ai.busy) abortAiWorker();
+      if (state.ai.originalRaw) state.rawImageCanvas = state.ai.originalRaw;
+      state.ai.originalRaw = null;
+      state.ai.enhancedRaw = null;
+      state.ai.enhanced = false;
+      state.ai.showOriginal = false;
+      state.ai.appliedScale = 1;
+      state.ai.lensX = 0.5;
+      state.ai.lensY = 0.5;
+    }
+
+    function getAiWorker() {
+      if (!aiWorker) {
+        const src = document.getElementById('aiWorkerSource').textContent;
+        aiWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        aiWorkerReady = false;
+      }
+      return aiWorker;
+    }
+
+    // Envía un mensaje al worker y escucha hasta que llegue alguno de los tipos finales
+    function aiRequest(message, transfer, handlers) {
+      const worker = getAiWorker();
+      return new Promise((resolve, reject) => {
+        const finish = (fn, value) => {
+          aiPendingReject = null;
+          fn(value);
+        };
+        aiPendingReject = reject;
+        worker.onmessage = (e) => {
+          const m = e.data;
+          if (m.type === 'error') {
+            finish(reject, new Error(m.message));
+          } else if (handlers[m.type]) {
+            const result = handlers[m.type](m);
+            if (result === 'resolve') finish(resolve, m);
+            if (result === 'reject') finish(reject, cancelledError());
+          }
+        };
+        worker.onerror = (e) => finish(reject, new Error(e.message || 'Error en el worker de IA'));
+        worker.postMessage(message, transfer || []);
+      });
+    }
+
+    async function ensureAiReady(onCancel) {
+      if (aiWorkerReady) return;
+      const modelUrls = [];
+      if (location.protocol.startsWith('http')) modelUrls.push(new URL(AI_CONFIG.modelPath, location.href).href);
+      modelUrls.push(AI_CONFIG.modelCdn);
+
+      await aiRequest(
+        {
+          type: 'init',
+          ortUrl: AI_CONFIG.ortUrl,
+          wasmPaths: AI_CONFIG.wasmPaths,
+          modelUrls,
+          preferGpu: aiHasGpu()
+        },
+        null,
+        {
+          status: (m) => {
+            if (m.stage === 'download') {
+              showStatusModal('Descargando modelo de IA...', 'Solo la primera vez (≈5 MB). Después queda en caché.', 2 + Math.round(m.progress * 8), onCancel);
+            } else if (m.stage === 'compile') {
+              showStatusModal('Iniciando motor de IA...', m.backend === 'webgpu' ? 'Preparando la tarjeta gráfica (WebGPU).' : 'Preparando el procesador (WebAssembly).', 11, onCancel);
+            }
+          },
+          ready: (m) => {
+            state.ai.backend = m.backend;
+            aiWorkerReady = true;
+            return 'resolve';
+          }
+        }
+      );
+    }
+
+    function formatDuration(ms) {
+      const s = Math.max(1, Math.round(ms / 1000));
+      if (s < 60) return `${s} s`;
+      const m = Math.floor(s / 60);
+      return `${m} min ${s % 60} s`;
+    }
+
+    async function enhanceWithAI() {
+      if (state.ai.busy) return;
+
+      if (state.pdfDoc) {
+        await rerenderPdfForPrint();
+        return;
+      }
+
+      state.ai.busy = true;
+      const myToken = ++aiRunToken;
+      let cancelled = false;
+      const cancel = () => {
+        cancelled = true;
+        abortAiWorker();
+      };
+
+      try {
+        showStatusModal('Preparando IA...', 'Cargando el motor Real-ESRGAN en tu navegador.', 1, cancel);
+        await ensureAiReady(cancel);
+        if (cancelled) throw cancelledError();
+
+        const plan = computeAiPlan();
+        if (!plan.canRun) throw new Error('La imagen ya es demasiado grande para mejorarla en el navegador.');
+
+        const original = getOriginalRaw();
+
+        // Entrada de la IA: imagen sobre fondo blanco (el papel), al tamaño del plan
+        const inCanvas = document.createElement('canvas');
+        inCanvas.width = plan.inW;
+        inCanvas.height = plan.inH;
+        const inCtx = inCanvas.getContext('2d', { willReadFrequently: true });
+        inCtx.fillStyle = '#ffffff';
+        inCtx.fillRect(0, 0, plan.inW, plan.inH);
+        inCtx.imageSmoothingEnabled = true;
+        inCtx.imageSmoothingQuality = 'high';
+        inCtx.drawImage(original, 0, 0, plan.inW, plan.inH);
+        const pixels = inCtx.getImageData(0, 0, plan.inW, plan.inH).data.buffer;
+
+        // Salida: base suavizada del original (para mezclar) + IA encima
+        const out = document.createElement('canvas');
+        out.width = plan.outW;
+        out.height = plan.outH;
+        const outCtx = out.getContext('2d');
+        outCtx.fillStyle = '#ffffff';
+        outCtx.fillRect(0, 0, plan.outW, plan.outH);
+        outCtx.imageSmoothingEnabled = true;
+        outCtx.imageSmoothingQuality = 'high';
+        if (state.ai.strength < 1) outCtx.drawImage(original, 0, 0, plan.outW, plan.outH);
+
+        const stripCanvas = document.createElement('canvas');
+        const stripCtx = stripCanvas.getContext('2d');
+        const fy = plan.outH / plan.inH;
+        const backendName = () => (state.ai.backend === 'webgpu' ? 'tarjeta gráfica (WebGPU)' : 'procesador (CPU)');
+
+        showStatusModal('Redefiniendo la imagen con IA...', `Usando tu ${backendName()}.`, 12, cancel);
+
+        await aiRequest(
+          {
+            type: 'run',
+            width: plan.inW,
+            height: plan.inH,
+            pixels,
+            patch: state.ai.backend === 'webgpu' ? AI_CONFIG.patchGpu : AI_CONFIG.patchCpu,
+            pad: AI_CONFIG.pad,
+            stripMargin: AI_CONFIG.stripMargin
+          },
+          [pixels],
+          {
+            backend: (m) => { state.ai.backend = m.backend; },
+            progress: (m) => {
+              if (cancelled) return;
+              const pct = 12 + Math.round((m.done / m.total) * 86);
+              const remaining = (m.elapsed / m.done) * (m.total - m.done);
+              const eta = m.done >= 2 ? ` • quedan ≈ ${formatDuration(remaining)}` : '';
+              showStatusModal(
+                'Redefiniendo la imagen con IA...',
+                `Parche ${m.done} de ${m.total} en tu ${backendName()}${eta}`,
+                pct,
+                cancel
+              );
+            },
+            strip: (m) => {
+              // Ensambla la franja ×4 y la reduce a su lugar exacto en la imagen final
+              if (stripCanvas.width !== m.width || stripCanvas.height !== m.height) {
+                stripCanvas.width = m.width;
+                stripCanvas.height = m.height;
+              }
+              stripCtx.putImageData(new ImageData(new Uint8ClampedArray(m.buffer), m.width, m.height), 0, 0);
+
+              const dy0 = Math.round(m.y0 * fy);
+              const dy1 = m.y1 >= plan.inH ? plan.outH : Math.round(m.y1 * fy);
+              if (dy1 <= dy0) return;
+              const k = AI_CONFIG.modelScale;
+              const sy = (dy0 / fy - m.ey0) * k;
+              const sh = ((dy1 - dy0) / fy) * k;
+
+              outCtx.save();
+              outCtx.globalAlpha = state.ai.strength;
+              outCtx.drawImage(stripCanvas, 0, sy, m.width, sh, 0, dy0, plan.outW, dy1 - dy0);
+              outCtx.restore();
+            },
+            done: () => 'resolve',
+            cancelled: () => 'reject'
+          }
+        );
+
+        if (myToken !== aiRunToken) throw cancelledError();
+        if (!state.ai.originalRaw) state.ai.originalRaw = original;
+        state.ai.enhancedRaw = out;
+        state.ai.enhanced = true;
+        state.ai.showOriginal = false;
+        state.ai.appliedScale = plan.outW / plan.rawW;
+        state.rawImageCanvas = out;
+
+        applyRotationToSource();
+        updateUIFileLabels();
+        renderWorkspace();
+        renderAiComparison();
+        hideStatusModal();
+        showToast(`Imagen redefinida con IA: ${plan.outW}×${plan.outH} px`);
+      } catch (err) {
+        hideStatusModal();
+        if (err && err.cancelled) {
+          showToast('Mejora con IA cancelada. Tu imagen no cambió.');
+        } else {
+          console.error(err);
+          if (aiWorker && !aiWorkerReady) {
+            aiWorker.terminate();
+            aiWorker = null;
+          }
+          showToast(`No se pudo aplicar la IA: ${err.message}`);
+        }
+      } finally {
+        state.ai.busy = false;
+        renderWorkspace();
+      }
+    }
+
+    // PDFs: volver a rasterizar los vectores a la resolución de impresión (sin IA)
+    async function rerenderPdfForPrint() {
+      const plan = computeAiPlan();
+      const maxScaleByMemory = state.pdfRenderScale * Math.sqrt((AI_CONFIG.maxOutputMp * 1e6) / (plan.rawW * plan.rawH));
+      const newScale = Math.min(maxScaleByMemory, state.pdfRenderScale * (plan.targetDpi / plan.currentDpi));
+      state.ai.busy = true;
+      try {
+        showStatusModal('Re-dibujando PDF en alta definición...', `Rasterizando los vectores a ${plan.targetDpi} DPI.`, 40);
+        await new Promise(res => setTimeout(res, 40));
+        await renderPdfPageToRawCanvas(state.pdfPageNum, newScale);
+        showToast('PDF re-dibujado a resolución de impresión');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo re-dibujar el PDF.');
+      } finally {
+        state.ai.busy = false;
+        hideStatusModal();
+        renderWorkspace();
+      }
+    }
+
+    // Lupa antes / después a tamaño de impresión (1 px de lupa ≈ 1 punto impreso)
+    function renderAiComparison() {
+      if (!state.ai.enhanced || !state.ai.originalRaw || !state.ai.enhancedRaw) return;
+      const before = document.getElementById('aiCmpBefore');
+      const after = document.getElementById('aiCmpAfter');
+      const enh = state.ai.enhancedRaw;
+      const orig = state.ai.originalRaw;
+      const size = before.width;
+
+      // La lupa muestra `size` px de la imagen mejorada (≈ resolución de impresión)
+      const lensW = Math.min(size, enh.width);
+      const lensH = Math.min(size, enh.height);
+      const cx = Math.min(enh.width - lensW / 2, Math.max(lensW / 2, state.ai.lensX * enh.width));
+      const cy = Math.min(enh.height - lensH / 2, Math.max(lensH / 2, state.ai.lensY * enh.height));
+      const ex = cx - lensW / 2;
+      const ey = cy - lensH / 2;
+      const r = orig.width / enh.width;
+
+      [[before, orig, ex * r, ey * r, lensW * r, lensH * r], [after, enh, ex, ey, lensW, lensH]].forEach(([cv, img, sx, sy, sw, sh]) => {
+        const c = cv.getContext('2d');
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, size, size);
+        c.imageSmoothingEnabled = state.interpolation !== 'pixelated';
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(img, sx, sy, sw, sh, 0, 0, lensW, lensH);
+      });
+    }
+
+    function setupAiLensDrag(canvas) {
+      let dragging = false;
+      let last = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        last = { x: e.clientX, y: e.clientY };
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragging || !state.ai.enhancedRaw) return;
+        const rect = canvas.getBoundingClientRect();
+        const pxPerCss = canvas.width / rect.width;
+        const enh = state.ai.enhancedRaw;
+        state.ai.lensX = Math.min(1, Math.max(0, state.ai.lensX - ((e.clientX - last.x) * pxPerCss) / enh.width));
+        state.ai.lensY = Math.min(1, Math.max(0, state.ai.lensY - ((e.clientY - last.y) * pxPerCss) / enh.height));
+        last = { x: e.clientX, y: e.clientY };
+        renderAiComparison();
+      });
+      const stop = () => { dragging = false; };
+      canvas.addEventListener('pointerup', stop);
+      canvas.addEventListener('pointercancel', stop);
+    }
+
+    // =========================================================================
     // 7. UTILIDADES DE INTERFAZ, EVENTOS Y COPIADO DE README PARA GITHUB
     // =========================================================================
     let toastTimer = null;
@@ -1931,8 +2664,11 @@
       }, 2800);
     }
 
-    function showStatusModal(title, desc, progressPercent) {
+    function showStatusModal(title, desc, progressPercent, onCancel = null) {
       const modal = document.getElementById('statusModal');
+      const cancelBtn = document.getElementById('btnStatusCancel');
+      cancelBtn.classList.toggle('hidden', !onCancel);
+      cancelBtn.onclick = onCancel;
       document.getElementById('statusModalTitle').textContent = title;
       document.getElementById('statusModalDesc').textContent = desc;
       document.getElementById('statusProgressBar').style.width = `${progressPercent}%`;
@@ -1996,14 +2732,15 @@ Aplicación web Open Source para dividir, reescalar e imprimir imágenes (\`PNG\
 - **Soporte Nativo de Imágenes y PDFs:** Rasterización vectorial de alta resolución mediante \`PDF.js\`.
 - **Geometría Exacta de Impresión:** Cálculo en tiempo real de márgenes de impresora, pestañas de traslape (*overlap*) y marcas de corte.
 - **Semáforo de Nitidez (DPI) y Filtros:** Modos Suavizado Bicúbico, Pixel Art (*Nearest Neighbor*) y Póster Semitono (*Halftone*).
+- **Redefinición de nitidez con IA:** Real-ESRGAN en el navegador (WebGPU/CPU) mejora la imagen completa antes de dividirla, sin romper el empalme entre hojas.
 - **Impresión Selectiva Anti-Atascos:** Activa o desactiva hojas individuales haciendo clic directamente en el lienzo interactivo.
-- **100% Client-Side:** Procesamiento local en el navegador con \`HTML5 Canvas\` y \`jsPDF\`.
+- **100% Client-Side:** Procesamiento local en el navegador con \`HTML5 Canvas\`, \`jsPDF\` y \`ONNX Runtime Web\`.
 
 ## 🚀 Instalación y Uso Local
 \`\`\`bash
 git clone ${ GITHUB_REPO_URL }.git
 cd TileForge-Studio
-# Abre index.html directamente en tu navegador
+python -m http.server 8000   # luego abre http://localhost:8000
 \`\`\`
 
 ## 👨‍💻 Autor
@@ -2269,7 +3006,39 @@ Distribuido bajo la licencia MIT.`;
     document.getElementById('interpolationSelect').addEventListener('change', (e) => {
       state.interpolation = e.target.value;
       renderWorkspace();
+      renderAiComparison();
     });
+
+    // Resolución de impresión (también define hasta dónde amplía la IA)
+    document.getElementById('exportDpiSelect').addEventListener('change', (e) => {
+      state.exportDpi = parseInt(e.target.value, 10) || 200;
+      renderWorkspace();
+    });
+
+    // Mejora con IA
+    document.getElementById('sliderAiStrength').addEventListener('input', (e) => {
+      state.ai.strength = parseInt(e.target.value, 10) / 100;
+      document.getElementById('labelAiStrength').textContent = `${e.target.value}%`;
+    });
+    document.getElementById('btnAiEnhance').addEventListener('click', enhanceWithAI);
+    document.getElementById('btnAiToggleView').addEventListener('click', () => {
+      if (!state.ai.enhanced) return;
+      state.ai.showOriginal = !state.ai.showOriginal;
+      state.rawImageCanvas = state.ai.showOriginal ? state.ai.originalRaw : state.ai.enhancedRaw;
+      applyRotationToSource();
+      updateUIFileLabels();
+      renderWorkspace();
+      showToast(state.ai.showOriginal ? 'Las hojas usarán la imagen original' : 'Las hojas usarán la versión mejorada con IA');
+    });
+    document.getElementById('btnAiReset').addEventListener('click', () => {
+      resetAiEnhancement();
+      applyRotationToSource();
+      updateUIFileLabels();
+      renderWorkspace();
+      showToast('Mejora con IA eliminada');
+    });
+    setupAiLensDrag(document.getElementById('aiCmpBefore'));
+    setupAiLensDrag(document.getElementById('aiCmpAfter'));
 
     // Botones de Selección de Hojas
     document.getElementById('btnSelectAllTiles').addEventListener('click', () => {
