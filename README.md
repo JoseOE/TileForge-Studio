@@ -1,26 +1,53 @@
-# 🧩 TileForge Studio — Motor de Ampliación en Mosaico & Posterización
+# TileForge Studio
 
-Aplicación web Open Source para dividir, reescalar e imprimir imágenes (`PNG`, `JPG`, `SVG`) y documentos `PDF` a través de múltiples hojas físicas (Carta, A4, Oficio, Tabloide) con pestañas de pegado milimétricas y sin pérdida de calidad.
+Aplicación web para imprimir una foto o un PDF en grande con una impresora normal. Divide la imagen en varias hojas, mejora su nitidez sin alterarla y genera un PDF con pestañas para pegarlas.
 
-## ✨ Características Principales
-- **Soporte Nativo de Imágenes y PDFs:** Rasterización vectorial de alta resolución mediante `PDF.js`.
-- **Geometría Exacta de Impresión:** Cálculo en tiempo real de márgenes de impresora, pestañas de traslape (*overlap*) y marcas de corte.
-- **Semáforo de Nitidez (DPI) y Filtros:** Modos Suavizado Bicúbico, Pixel Art (*Nearest Neighbor*) y Póster Semitono (*Halftone*).
-- **✨ Redefinición de nitidez con IA:** Real-ESRGAN corre en tu navegador (WebGPU, o CPU si no hay GPU) y reconstruye los detalles de imágenes borrosas o pequeñas antes de dividirlas en hojas.
-- **Resolución de impresión configurable:** PDF a 150, 200 o 300 DPI.
-- **Impresión Selectiva Anti-Atascos:** Activa o desactiva hojas individuales haciendo clic directamente en el lienzo interactivo.
-- **100% Client-Side:** Procesamiento local en el navegador con `HTML5 Canvas`, `jsPDF` y `ONNX Runtime Web`. Tus imágenes nunca se suben a ningún servidor.
+Todo ocurre en el navegador: ninguna imagen se sube a internet.
 
-## 🧠 Cómo funciona la mejora con IA
-1. TileForge calcula cuántos DPI rinde tu imagen en el tamaño de póster elegido y cuánto hay que ampliarla para llegar a la resolución de impresión (por ejemplo 200 DPI).
-2. La IA (Real-ESRGAN general x4 v3) procesa **la imagen completa** en parches con 24 px de contexto extra, y el resultado se ensambla sin costuras.
-3. Las hojas se recortan después de esa única imagen mejorada, con la misma geometría en milímetros de siempre. Por eso **las hojas siguen empalmando exactamente igual**: ninguna hoja se procesa por separado y la proporción de la imagen no cambia.
-4. Con el control de **Intensidad** puedes mezclar la versión de IA con el original si quieres un resultado más fiel, y con la lupa *Antes / Con IA* ves la diferencia a tamaño de impresión.
+**Demo:** https://joseoe.github.io/TileForge-Studio/
 
-En PDFs no se usa IA: como son vectoriales, TileForge los vuelve a dibujar directamente a la resolución de impresión.
+## Qué hace
 
-## 🚀 Uso Local
-La IA descarga su modelo (`models/realesr-general-x4v3.onnx`, ≈5 MB) la primera vez. Para que lo encuentre en tu carpeta, abre la app desde un servidor local en lugar de hacer doble clic en el archivo:
+- Abre JPG, PNG, WebP, SVG y PDF. Se puede elegir el archivo, arrastrarlo o pegarlo con Ctrl + V.
+- Propone tamaños de 1 a 12 hojas con el acomodo que mejor aprovecha el papel. También se puede definir por número de hojas o por centímetros.
+- Trabaja con carta, oficio, tabloide, A4 u otra medida.
+- Mejora la nitidez con IA y permite comparar el antes y el después a tamaño de impresión.
+- Coloca todas las marcas donde se corta o donde la siguiente hoja las tapa. En el póster terminado no queda ninguna a la vista.
+- Permite reimprimir solo las hojas que salieron mal.
+
+## Cómo mejora la foto sin cambiarla
+
+1. **Una sola imagen.** La IA (Real-ESRGAN general x4 v3) procesa la foto completa y las hojas se recortan después. Las zonas que se repiten entre dos hojas salen de los mismos píxeles, por eso empalman.
+2. **Sin costuras internas.** La foto se procesa en parches de 188 px con 34 px de contexto por lado, que es el alcance exacto de la red.
+3. **Candado de fidelidad.** El resultado se reduce al tamaño original, se compara con la foto y se corrige la diferencia. Así la IA solo aporta el detalle fino que la foto no tenía.
+
+Hay dos modos:
+
+| Modo | Para qué | Intensidad de IA | Respeto al detalle original |
+| --- | --- | --- | --- |
+| Fiel | Fotos en buen estado | 75 % | 100 % |
+| Limpiar | JPG muy comprimidos (WhatsApp, capturas) | 60 % | 60 % |
+
+La app elige el modo según la compresión del archivo y se puede cambiar.
+
+### Qué tan fiel es
+
+Prueba con 8 fotos: se redujeron 4 veces, se ampliaron de nuevo y se compararon con la foto real. Un PSNR o SSIM más alto significa más parecido.
+
+| Método | PSNR | SSIM |
+| --- | --- | --- |
+| Ampliación normal (bicúbica) | 25.6 dB | 0.757 |
+| IA sin candado (versión anterior) | 24.8 dB | 0.743 |
+| Modo Fiel | 26.3 dB | 0.788 |
+
+### Límites
+
+- La mejora llega a 4 veces el tamaño original. Con más, la IA empieza a inventar y las caras se deforman, así que la app no lo hace y avisa.
+- El resultado se limita a 40 megapíxeles en computadora y 16 en celular.
+- Usa la tarjeta gráfica (WebGPU) si el navegador lo permite. Si no, usa el procesador, que tarda más.
+- Los PDF no usan IA: se vuelven a dibujar a la resolución de impresión.
+
+## Uso local
 
 ```bash
 git clone https://github.com/JoseOE/TileForge-Studio.git
@@ -29,11 +56,9 @@ python -m http.server 8000
 # Abre http://localhost:8000
 ```
 
-Si abres `index.html` directamente (`file://`), la app intenta descargar el modelo desde jsDelivr, que lo sirve desde este repositorio en GitHub.
+Conviene abrirla desde un servidor local y no con doble clic, para que encuentre el modelo en `models/`. Necesita internet para cargar jsPDF, PDF.js, ONNX Runtime y la tipografía.
 
-## 👨‍💻 Autor
-Desarrollado por **José María Ortiz Escamilla** (Ing. en TICs • Full-Stack & Web Tools)
-- Repositorio: [JoseOE/TileForge-Studio](https://github.com/JoseOE/TileForge-Studio)
+## Créditos
 
-## 📄 Créditos
-- Modelo de IA: [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) de Xintao Wang et al. (BSD 3-Clause). Detalles en `models/README.md`.
+- Creado por **José María Ortiz Escamilla**, Ingeniería en TIC.
+- Modelo: [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) de Xintao Wang et al. (BSD 3-Clause). Detalles en `models/README.md`.
